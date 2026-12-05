@@ -1,195 +1,76 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<project name="YourProject" default="build" basedir=".">
-    <property name="build-dir" value="${basedir}/build" />
-    <property name="src-dir" value="${basedir}/src" />
+<project name="PHP-Todo" default="build" basedir=".">
 
-    <target name="build"
-        depends="build-common,phploc,phpdox,pdepend,phpmd-ci,phpcs-ci,phpcpd,phpcb" />
+    <property name="build-dir" value="${basedir}/build"/>
+    <property name="src-dir" value="${basedir}/app"/>
+    <property name="test-dir" value="${basedir}/tests"/>
 
-    <target name="build-clean"
-        depends="clean,build-common,phpdox,phploc,pdepend,phpmd-ci,phpcs-ci,phpcpd,phpcb" />
+    <!-- Main build -->
+    <target name="build" depends="build-common,phploc"/>
 
-    <target name="build-dox"
-        depends="build-common,phpdox,phploc,pdepend,phpmd-ci,phpcs-ci,phpcpd,phpcb" />
+    <!-- Common build tasks -->
+    <target name="build-common" depends="prepare,lint,composer-install,phpunit"/>
 
-    <target name="build-dox-clean"
-        depends="clean,build-common,phpdox,phploc,pdepend,phpmd-ci,phpcs-ci,phpcpd,phpcb" />
-
-    <target name="build-parallel"
-        depends="build-common,tools-parallel" />
-
-    <target name="build-parallel-clean"
-        depends="clean,build-common,tools-parallel" />
-
-    <target name="build-common" depends="lint,prepare,composer,phpunit" />
-
-    <target name="tools-parallel" description="Run tools in parallel">
-        <parallel threadCount="2">
-            <sequential>
-                <antcall target="pdepend" />
-                <antcall target="phpcs-ci" />
-                <antcall target="phpmd-ci" />
-            </sequential>
-            <antcall target="phpcb" />
-            <antcall target="phpcpd" />
-            <sequential>
-                <antcall target="phploc" />
-                <antcall target="phpdox" />
-            </sequential>
-        </parallel>
+    <!-- Create required report and runtime directories -->
+    <target name="prepare">
+        <mkdir dir="${build-dir}/logs"/>
+        <mkdir dir="${build-dir}/coverage"/>
+        <mkdir dir="${basedir}/bootstrap/cache"/>
+        <mkdir dir="${basedir}/storage/framework/sessions"/>
+        <mkdir dir="${basedir}/storage/framework/views"/>
+        <mkdir dir="${basedir}/storage/framework/cache"/>
+        <mkdir dir="${basedir}/storage/logs"/>
+        <touch file="${basedir}/database/database.sqlite"/>
     </target>
 
-    <target name="clean" depends="clean-build,clean-composer" description="Cleanup build and composer artifacts" />
-
-    <target name="clean-build" description="Cleanup build artifacts">
-        <echo>Cleaning out the build artifacts</echo>
-        <delete dir="${build-dir}/api" />
-        <delete dir="${build-dir}/code-browser" />
-        <delete dir="${build-dir}/coverage" />
-        <delete dir="${build-dir}/logs" />
-        <delete dir="${build-dir}/pdepend" />
-    </target>
-
-    <target name="composer" depends="clean-composer,composer-install,composer-update" description="Install or update dependencies" />
-
-    <!--// Check to see it the vendor folder already exist, if so, then no reason to run //-->
-    <target name="composer.check">
-        <condition property="composer.lock.exist.in.gitignore">
-            <resourcecontains resource="${basedir}/.gitignore" substring="composer.lock" />
-        </condition>
-    </target>
-
-    <target name="clean-composer" depends="composer.check" if="composer.lock.exist.in.gitignore" description="Cleanup composer artifacts">
-        <delete file="${basedir}/composer.lock" />
-    </target>
-
-    <target name="composer-install" depends="composer.check" unless="composer.lock.exist.in.gitignore" description="Installing dependencies">
-        <echo>Installing dependencies</echo>
-        <exec executable="composer" failonerror="true">
-            <arg value="install" />
+    <!-- Install dependencies using the Composer Docker image -->
+    <target name="composer-install">
+        <echo>Installing PHP dependencies from composer.lock</echo>
+        <exec executable="sh" failonerror="true">
+            <arg value="-c"/>
+            <arg value="docker run --rm --user $(id -u):$(id -g) -v '${basedir}:/app' -w /app composer:2 composer install --no-interaction --prefer-dist --no-progress --no-scripts --ignore-platform-req=php"/>
         </exec>
     </target>
 
-    <target name="composer-update" depends="composer.check" if="composer.lock.exist.in.gitignore" description="Updating dependencies">
-        <echo>Updating dependencies</echo>
-        <exec executable="composer" failonerror="true">
-            <arg value="update" />
+    <!-- PHP syntax validation -->
+    <target name="lint">
+        <echo>Checking PHP syntax in app and tests</echo>
+        <exec executable="sh" failonerror="true">
+            <arg value="-c"/>
+            <arg value="docker run --rm -v '${basedir}:/app' -w /app php:7.4-cli sh -c &quot;find app tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l&quot;"/>
         </exec>
     </target>
 
-    <target name="lint" description="Perform syntax check of sourcecode files">
-        <apply executable="php" failonerror="false">
-            <arg value="-l" />
-            <fileset dir="${src-dir}">
-                <include name="**/*.php" />
-                <modified />
-            </fileset>
-        </apply>
-    </target>
+    <!-- Run Laravel migrations and PHPUnit -->
+    <target name="phpunit">
+        <echo>Preparing SQLite database and running PHPUnit</echo>
 
-    <target name="pdepend" description="Calculate software metrics using PHP_Depend">
-        <exec executable="pdepend">
-            <arg value="--jdepend-xml=${build-dir}/logs/jdepend.xml" />
-            <arg value="--jdepend-chart=${build-dir}/pdepend/dependencies.svg" />
-            <arg value="--overview-pyramid=${build-dir}/pdepend/overview-pyramid.svg" />
-            <arg path="${src-dir}" />
+        <exec executable="sh" failonerror="true">
+            <arg value="-c"/>
+            <arg value="docker run --rm --user $(id -u):$(id -g) -v '${basedir}:/app' -w /app -e DB_CONNECTION=sqlite -e APP_KEY=12345678901234567890123456789012 php:7.4-cli php artisan migrate --force"/>
+        </exec>
+
+        <exec executable="sh" failonerror="true">
+            <arg value="-c"/>
+            <arg value="docker run --rm --user $(id -u):$(id -g) -v '${basedir}:/app' -w /app -e DB_CONNECTION=sqlite -e APP_KEY=12345678901234567890123456789012 php:7.4-cli php vendor/bin/phpunit --log-junit build/logs/junit.xml"/>
         </exec>
     </target>
 
-    <target name="phpcb" description="Aggregate tool output with PHP_CodeBrowser">
-        <exec executable="phpcb">
-            <arg value="--log" />
-            <arg path="${build-dir}/logs" />
-            <arg value="--source" />
-            <arg path="${src-dir}" />
-            <arg value="--output" />
-            <arg path="${build-dir}/code-browser" />
+    <!-- PHPLoc project metrics -->
+    <target name="phploc">
+        <echo>Generating PHPLoc reports</echo>
+        <exec executable="sh" failonerror="true">
+            <arg value="-c"/>
+            <arg value="docker run --rm --user $(id -u):$(id -g) -e COMPOSER_HOME=/tmp/composer-home -v '${basedir}:/app' -w /app composer:2 sh -c 'mkdir -p /tmp/composer-home &amp;&amp; composer global require --no-interaction phploc/phploc &amp;&amp; &quot;$(composer global config bin-dir --absolute)/phploc&quot; --log-csv=/app/build/logs/phploc.csv --log-xml=/app/build/logs/phploc.xml /app/app'"/>
         </exec>
     </target>
 
-     <target name="phpcpd" description="Find duplicate code using PHPCPD">
-        <exec executable="phpcpd">
-            <arg value="--log-pmd" />
-            <arg value="${build-dir}/logs/pmd-cpd.xml" />
-            <arg path="${src-dir}" />
-        </exec>
-    </target>
-
-    <target name="phpcs"
-         description="Find coding standard violations using PHP_CodeSniffer and print human readable output. Intended for usage on the command line before committing.">
-        <exec executable="phpcs">
-            <arg value="--standard=${build-dir}/phpcs.xml" />
-            <arg path="${src-dir}" />
-        </exec>
-    </target>
-
-    <target name="phpcs-ci" description="Find coding standard violations using PHP_CodeSniffer creating a log file for the continuous integration server">
-        <exec executable="phpcs" output="/dev/null">
-            <arg value="--report=checkstyle" />
-            <arg value="--report-file=${build-dir}/logs/checkstyle.xml" />
-            <arg value="--standard=${build-dir}/phpcs.xml" />
-            <arg path="${src-dir}" />
-        </exec>
-    </target>
-
-    <target name="phpdox" description="Generate API documentation using phpDox">
-        <exec executable="phpdox">
-            <arg value="-f" />
-            <arg value="${build-dir}/phpdox.xml" />
-        </exec>
-    </target>
-
-    <target name="phploc" description="Measure project size using PHPLOC">
-        <exec executable="phploc">
-           <arg value="--log-csv" />
-           <arg value="${build-dir}/logs/phploc.csv" />
-           <arg value="--log-xml" />
-           <arg value="${build-dir}/logs/phploc.xml" />
-           <arg path="${src-dir}" />
-        </exec>
-    </target>
-
-     <target name="phpmd" description="Perform project mess detection using PHPMD and print human readable output. Intended for usage on the command line before committing.">
-        <exec executable="phpmd">
-            <arg path="${src-dir}" />
-            <arg value="text" />
-            <arg value="${build-dir}/phpmd.xml" />
-        </exec>
-    </target>
-
-    <target name="phpmd-ci" description="Perform project mess detection using PHPMD creating a log file for the continuous integration server">
-        <exec executable="phpmd">
-            <arg path="${src-dir}" />
-            <arg value="xml" />
-            <arg value="${build-dir}/phpmd.xml" />
-            <arg value="--reportfile" />
-            <arg value="${build-dir}/logs/pmd.xml" />
-        </exec>
-    </target>
-
-    <target name="phpunit" description="Run unit tests with PHPUnit">
-        <exec executable="phpunit" failonerror="true">
-            <arg value="-c" />
-            <arg value="${basedir}/phpunit.xml.dist" />
-            <arg value="--coverage-html" />
-            <arg value="${build-dir}/coverage" />
-            <arg value="--coverage-clover" />
-            <arg value="${build-dir}/logs/clover.xml" />
-            <arg value="--coverage-crap4j" />
-            <arg value="${build-dir}/logs/crap4j.xml" />
-            <arg value="--log-junit" />
-            <arg value="${build-dir}/logs/junit.xml" />
-        </exec>
-    </target>
-
-     <target name="prepare" depends="clean-build" description="Prepare for build">
-        <echo>Making the build artifact folders</echo>
-        <mkdir dir="${build-dir}/api" />
-        <mkdir dir="${build-dir}/code-browser" />
-        <mkdir dir="${build-dir}/coverage" />
-        <mkdir dir="${build-dir}/logs" />
-        <mkdir dir="${build-dir}/pdepend" />
+    <!-- Remove generated build reports -->
+    <target name="clean">
+        <echo>Cleaning generated build reports</echo>
+        <delete dir="${build-dir}/logs"/>
+        <delete dir="${build-dir}/coverage"/>
     </target>
 
 </project>

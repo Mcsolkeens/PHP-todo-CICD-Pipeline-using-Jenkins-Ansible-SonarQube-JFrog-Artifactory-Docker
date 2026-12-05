@@ -1,0 +1,22 @@
+# Composer dependencies
+/vendor/
+
+# Environment configuration
+.env
+.env.*
+
+# Generated build reports
+/build/
+
+# Local backup
+/build.xml.original
+
+# Local SQLite database
+/database/database.sqlite
+
+# Laravel generated cache
+/bootstrap/cache/*
+
+# Laravel runtime files
+/storage/framework/*
+/storage/logs/*
