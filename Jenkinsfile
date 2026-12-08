@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -19,7 +20,6 @@ pipeline {
                 sh '''
                     echo "Current branch:"
                     git branch --show-current
-
                     echo "Latest commit:"
                     git log -1 --oneline
                 '''
@@ -49,6 +49,14 @@ pipeline {
                 }
             }
         }
+
+        stage('Quality Gate') {
+            steps {
+                timeout(time: 5, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
     }
 
     post {
@@ -65,7 +73,7 @@ pipeline {
         }
 
         success {
-            echo 'PHP Todo build, test and SonarQube analysis completed successfully.'
+            echo 'PHP Todo build, tests, SonarQube analysis and Quality Gate completed successfully.'
         }
 
         failure {
