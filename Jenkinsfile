@@ -1,4 +1,3 @@
-
 pipeline {
     agent any
 
@@ -7,7 +6,6 @@ pipeline {
     }
 
     stages {
-
         stage('Clean Workspace') {
             steps {
                 deleteDir()
@@ -18,7 +16,6 @@ pipeline {
         stage('Checkout Source') {
             steps {
                 checkout scm
-
                 sh '''
                     echo "Current branch:"
                     git branch --show-current
@@ -37,6 +34,21 @@ pipeline {
                 '''
             }
         }
+
+        stage('SonarQube Analysis') {
+            steps {
+                script {
+                    def scannerHome = tool 'SonarQube Scanner'
+
+                    withSonarQubeEnv('sonarqube-server') {
+                        sh """
+                            ${scannerHome}/bin/sonar-scanner \
+                            -Dproject.settings=sonar.properties
+                        """
+                    }
+                }
+            }
+        }
     }
 
     post {
@@ -53,7 +65,7 @@ pipeline {
         }
 
         success {
-            echo 'PHP Todo build and test completed successfully.'
+            echo 'PHP Todo build, test and SonarQube analysis completed successfully.'
         }
 
         failure {
