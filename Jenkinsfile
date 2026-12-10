@@ -7,6 +7,7 @@ pipeline {
     }
 
     stages {
+
         stage('Clean Workspace') {
             steps {
                 deleteDir()
@@ -18,22 +19,17 @@ pipeline {
             steps {
                 checkout scm
 
-                sh '''
-                    echo "Current branch:"
-                    git branch --show-current
-
-                    echo "Latest commit:"
-                    git log -1 --oneline
-                '''
+                sh 'echo "Current branch:"'
+                sh 'git branch --show-current'
+                sh 'echo "Latest commit:"'
+                sh 'git log -1 --oneline'
             }
         }
 
         stage('Build and Test') {
             steps {
-                sh '''
-                    echo "Starting Ant build..."
-                    ant -noinput build
-                '''
+                sh 'echo "Starting Ant build..."'
+                sh 'ant -noinput build'
             }
         }
 
@@ -45,15 +41,8 @@ pipeline {
                         displayTableFlag: false,
                         exclusionValues: 'Lines of Code (LOC)',
                         file: 'build/logs/phploc.csv',
-                        inclusionFlag: 'OFF',
-                        url: ''
-                    ]],
-                    description: 'PHP source lines measured by PHPLoc',
                     group: 'phploc',
                     numBuilds: '20',
-                    style: 'line',
-                    title: 'Lines of Code',
-                    yaxis: 'Lines of Code',
                     yaxisMinimum: '0'
                 )
             }
@@ -65,38 +54,23 @@ pipeline {
                     def scannerHome = tool 'SonarScanner'
 
                     withSonarQubeEnv('sonarqube-server') {
-                        sh """
-                            ${scannerHome}/bin/sonar-scanner \
-                            -Dproject.settings=sonar.properties
-                        """
-                    }
-                }
-            }
-        }
-
-        stage('Quality Gate') {
-            steps {
-                timeout(time: 5, unit: 'MINUTES') {
                     waitForQualityGate abortPipeline: true
                 }
             }
         }
-                    echo "Creating PHP Todo deployment package..."
 
-                    rm -f todo.zip
+        stage('Package Artifact') {
+            steps {
+                echo 'Checking ZIP archive integrity...'
 
-                        bootstrap \
-                        config \
-                        database \
-                        public \
-                        resources \
-                        server.php \
-                        storage \
-                        vendor \
-                        composer.json \
-                        composer.lock
+                sh 'unzip -t todo.zip'
 
-                    echo "Checking ZIP archive integrity..."
+                echo 'Package details:'
+
+                sh 'ls -lh todo.zip'
+
+                echo 'Package created successfully.'
+            }
         }
     }
 
@@ -104,33 +78,39 @@ pipeline {
         always {
             junit testResults: 'build/logs/junit.xml',
                   allowEmptyResults: true
+
+            archiveArtifacts artifacts: 'build/logs/**,todo.zip',
+                             allowEmptyArchive: true
+        }
+
+        success {
+            echo 'PHP Todo build, tests, PHPLoc metrics, SonarQube analysis, Quality Gate and artifact packaging completed successfully.'
+        }
+
         failure {
             echo 'PHP Todo pipeline failed. Check the failed stage and console output.'
         }
     }
 }
+                echo 'Creating PHP Todo deployment package...'
+                sh 'zip -r todo.zip app artisan bootstrap config database public resources server.php storage vendor composer.json composer.lock'
 
-        }
 
-            archiveArtifacts artifacts: 'build/logs/**,todo.zip',
-                             allowEmptyArchive: true
-            echo 'PHP Todo build, tests, PHPLoc metrics, SonarQube analysis, Quality Gate and artifact packaging completed successfully.'
-        }
+                sh 'rm -f todo.zip'
 
-        success {
-                    unzip -t todo.zip
-                '''
-            }
-
-                    echo "Package details:"
-                    unzip -l todo.zip
-                    ls -lh todo.zip
-
-                    echo "Package contents:"
-                    zip -r todo.zip \
-                        app \
-                        artisan \
-        stage('Package Artifact') {
+                        sh "${scannerHome}/bin/sonar-scanner -Dproject.settings=sonar.properties"
             steps {
-                sh '''
+                timeout(time: 5, unit: 'MINUTES') {
+        }
+
+        stage('Quality Gate') {
+                    }
+                }
+            }
+                    style: 'line',
+                    title: 'Lines of Code',
+                    yaxis: 'Lines of Code',
+                        inclusionFlag: 'OFF',
+                        url: ''
+                    description: 'PHP source lines measured by PHPLoc',
 
