@@ -65,6 +65,10 @@ pipeline {
                     withSonarQubeEnv('sonarqube-server') {
                         sh """
                             ${scannerHome}/bin/sonar-scanner \
+                            -Dproject.settings=sonar.properties
+                        """
+                    }
+                }
             }
         }
 
@@ -73,33 +77,29 @@ pipeline {
                 timeout(time: 5, unit: 'MINUTES') {
                     waitForQualityGate abortPipeline: true
                 }
+            }
+        }
+    }
+
+    post {
+        always {
+            junit(
+                testResults: 'build/logs/junit.xml',
+                allowEmptyResults: true
             )
 
             archiveArtifacts(
                 artifacts: 'build/logs/**',
                 allowEmptyArchive: true
             )
-    }
-}
         }
 
-        }
         success {
             echo 'PHP Todo build, tests, PHPLoc metrics, SonarQube analysis and Quality Gate completed successfully.'
-            echo 'PHP Todo pipeline failed. Check the failed stage and console output.'
         }
 
         failure {
-            }
-                testResults: 'build/logs/junit.xml',
-                allowEmptyResults: true
+            echo 'PHP Todo pipeline failed. Check the failed stage and console output.'
         }
-        always {
-            junit(
     }
-
-    post {
-                            -Dproject.settings=sonar.properties
-                        """
-                }
-
+}
