@@ -41,8 +41,15 @@ pipeline {
                         displayTableFlag: false,
                         exclusionValues: 'Lines of Code (LOC)',
                         file: 'build/logs/phploc.csv',
+                        inclusionFlag: 'OFF',
+                        url: ''
+                    ]],
+                    description: 'PHP source lines measured by PHPLoc',
                     group: 'phploc',
                     numBuilds: '20',
+                    style: 'line',
+                    title: 'Lines of Code',
+                    yaxis: 'Lines of Code',
                     yaxisMinimum: '0'
                 )
             }
@@ -54,6 +61,15 @@ pipeline {
                     def scannerHome = tool 'SonarScanner'
 
                     withSonarQubeEnv('sonarqube-server') {
+                        sh "${scannerHome}/bin/sonar-scanner -Dproject.settings=sonar.properties"
+                    }
+                }
+            }
+        }
+
+        stage('Quality Gate') {
+            steps {
+                timeout(time: 5, unit: 'MINUTES') {
                     waitForQualityGate abortPipeline: true
                 }
             }
@@ -61,6 +77,12 @@ pipeline {
 
         stage('Package Artifact') {
             steps {
+                echo 'Creating PHP Todo deployment package...'
+
+                sh 'rm -f todo.zip'
+
+                sh 'zip -r todo.zip app artisan bootstrap config database public resources server.php storage vendor composer.json composer.lock'
+
                 echo 'Checking ZIP archive integrity...'
 
                 sh 'unzip -t todo.zip'
@@ -92,25 +114,3 @@ pipeline {
         }
     }
 }
-                echo 'Creating PHP Todo deployment package...'
-                sh 'zip -r todo.zip app artisan bootstrap config database public resources server.php storage vendor composer.json composer.lock'
-
-
-                sh 'rm -f todo.zip'
-
-                        sh "${scannerHome}/bin/sonar-scanner -Dproject.settings=sonar.properties"
-            steps {
-                timeout(time: 5, unit: 'MINUTES') {
-        }
-
-        stage('Quality Gate') {
-                    }
-                }
-            }
-                    style: 'line',
-                    title: 'Lines of Code',
-                    yaxis: 'Lines of Code',
-                        inclusionFlag: 'OFF',
-                        url: ''
-                    description: 'PHP source lines measured by PHPLoc',
-
