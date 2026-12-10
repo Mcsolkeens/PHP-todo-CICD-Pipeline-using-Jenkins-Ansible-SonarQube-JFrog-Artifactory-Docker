@@ -17,9 +17,11 @@ pipeline {
         stage('Checkout Source') {
             steps {
                 checkout scm
+
                 sh '''
                     echo "Current branch:"
                     git branch --show-current
+
                     echo "Latest commit:"
                     git log -1 --oneline
                 '''
@@ -79,8 +81,37 @@ pipeline {
                 }
             }
         }
-    }
 
+        stage('Package Artifact') {
+            steps {
+                sh '''
+                    echo "Creating PHP Todo deployment package..."
+
+                    rm -f todo.zip
+
+                    zip -r todo.zip \
+                        app \
+                        artisan \
+                        bootstrap \
+                        config \
+                        database \
+                        public \
+                        resources \
+                        server.php \
+                        storage \
+                        vendor \
+                        composer.json \
+                        composer.lock
+
+                    echo "Checking ZIP archive integrity..."
+                    unzip -t todo.zip
+
+                    echo "Package details:"
+                    ls -lh todo.zip
+
+                    echo "Package contents:"
+                    unzip -l todo.zip
+                '''
     post {
         always {
             junit(
@@ -89,13 +120,10 @@ pipeline {
             )
 
             archiveArtifacts(
-                artifacts: 'build/logs/**',
-                allowEmptyArchive: true
-            )
-        }
+                artifacts: 'build/logs/**,todo.zip',
 
         success {
-            echo 'PHP Todo build, tests, PHPLoc metrics, SonarQube analysis and Quality Gate completed successfully.'
+            echo 'PHP Todo build, tests, PHPLoc metrics, SonarQube analysis, Quality Gate and artifact packaging completed successfully.'
         }
 
         failure {
@@ -103,3 +131,7 @@ pipeline {
         }
     }
 }
+                allowEmptyArchive: true
+            )
+        }
+
