@@ -81,17 +81,10 @@ pipeline {
                 }
             }
         }
-
-        stage('Package Artifact') {
-            steps {
-                sh '''
                     echo "Creating PHP Todo deployment package..."
 
                     rm -f todo.zip
 
-                    zip -r todo.zip \
-                        app \
-                        artisan \
                         bootstrap \
                         config \
                         database \
@@ -104,34 +97,40 @@ pipeline {
                         composer.lock
 
                     echo "Checking ZIP archive integrity..."
-                    unzip -t todo.zip
+        }
+    }
 
-                    echo "Package details:"
-                    ls -lh todo.zip
-
-                    echo "Package contents:"
-                    unzip -l todo.zip
-                '''
     post {
         always {
-            junit(
-                testResults: 'build/logs/junit.xml',
-                allowEmptyResults: true
-            )
-
-            archiveArtifacts(
-                artifacts: 'build/logs/**,todo.zip',
-
-        success {
-            echo 'PHP Todo build, tests, PHPLoc metrics, SonarQube analysis, Quality Gate and artifact packaging completed successfully.'
-        }
-
+            junit testResults: 'build/logs/junit.xml',
+                  allowEmptyResults: true
         failure {
             echo 'PHP Todo pipeline failed. Check the failed stage and console output.'
         }
     }
 }
-                allowEmptyArchive: true
-            )
+
         }
+
+            archiveArtifacts artifacts: 'build/logs/**,todo.zip',
+                             allowEmptyArchive: true
+            echo 'PHP Todo build, tests, PHPLoc metrics, SonarQube analysis, Quality Gate and artifact packaging completed successfully.'
+        }
+
+        success {
+                    unzip -t todo.zip
+                '''
+            }
+
+                    echo "Package details:"
+                    unzip -l todo.zip
+                    ls -lh todo.zip
+
+                    echo "Package contents:"
+                    zip -r todo.zip \
+                        app \
+                        artisan \
+        stage('Package Artifact') {
+            steps {
+                sh '''
 
