@@ -2,6 +2,10 @@
 pipeline {
     agent any
 
+    tools {
+        jfrog 'jfrog-cli'
+    }
+
     options {
         skipDefaultCheckout(true)
     }
@@ -94,6 +98,18 @@ pipeline {
                 echo 'Package created successfully.'
             }
         }
+
+        stage('JFrog Connection Test') {
+            steps {
+                echo 'Checking JFrog CLI version...'
+
+                jf '-v'
+
+                echo 'Testing Artifactory connection...'
+
+                jf 'rt ping --server-id=artifactory-server'
+            }
+        }
     }
 
     post {
@@ -106,7 +122,7 @@ pipeline {
         }
 
         success {
-            echo 'PHP Todo build, tests, PHPLoc metrics, SonarQube analysis, Quality Gate and artifact packaging completed successfully.'
+            echo 'PHP Todo build, tests, PHPLoc metrics, SonarQube analysis, Quality Gate, artifact packaging and JFrog connection test completed successfully.'
         }
 
         failure {
