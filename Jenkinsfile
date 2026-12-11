@@ -99,6 +99,16 @@ pipeline {
             }
         }
 
+        stage('Upload Artifact to Artifactory') {
+            steps {
+                echo 'Uploading PHP Todo package to Artifactory...'
+
+                jf "rt upload todo.zip 21todo-app-local/php-todo/${env.BUILD_NUMBER}/todo.zip --server-id=artifactory-server"
+
+                echo 'Artifact upload command completed.'
+            }
+        }
+
         stage('JFrog Connection Test') {
             steps {
                 echo 'Checking JFrog CLI version...'
@@ -122,7 +132,7 @@ pipeline {
         }
 
         success {
-            echo 'PHP Todo build, tests, PHPLoc metrics, SonarQube analysis, Quality Gate, artifact packaging and JFrog connection test completed successfully.'
+            echo 'PHP Todo build, tests, PHPLoc metrics, SonarQube analysis, Quality Gate, artifact packaging and Artifactory upload completed successfully.'
         }
 
         failure {
