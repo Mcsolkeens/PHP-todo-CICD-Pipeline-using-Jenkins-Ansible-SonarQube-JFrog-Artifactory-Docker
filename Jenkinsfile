@@ -1,6 +1,8 @@
 
 pipeline {
-    agent any
+    agent {
+        label 'php-todo-agent'
+    }
 
     tools {
         jfrog 'jfrog-cli'
@@ -122,6 +124,10 @@ pipeline {
         }
 
         stage('Deploy to Development') {
+            agent {
+                label 'jenkins-controller'
+            }
+
             steps {
                 withCredentials([
                     string(
