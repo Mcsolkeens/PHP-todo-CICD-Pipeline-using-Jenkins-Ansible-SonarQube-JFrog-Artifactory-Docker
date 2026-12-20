@@ -157,6 +157,41 @@ pipeline {
                 }
             }
         }
+
+        stage('Deploy to Staging') {
+            agent {
+                label 'jenkins-controller'
+            }
+
+            steps {
+                withCredentials([
+                    string(
+                        credentialsId: 'ansiblevaultpassword',
+                        variable: 'ANSIBLE_VAULT_PASSWORD'
+                    )
+                ]) {
+                    sh '''
+                        set -eu
+
+                        VAULT_PASS_FILE=$(mktemp)
+                        chmod 600 "$VAULT_PASS_FILE"
+
+                        trap 'rm -f "$VAULT_PASS_FILE"' EXIT
+
+                        printf '%s' "$ANSIBLE_VAULT_PASSWORD" > "$VAULT_PASS_FILE"
+
+                        cd /home/ubuntu/ansible-conf-mgt
+
+                        /usr/bin/ansible-playbook \
+                            -i inventory/stage.yml \
+                            playbooks/deploy-todo.yml \
+                            --private-key=/var/lib/jenkins/.ssh/ansible_jenkins \
+                            --vault-password-file="$VAULT_PASS_FILE" \
+                            -e "todo_build_number=${BUILD_NUMBER}"
+                    '''
+                }
+            }
+        }
     }
 
     post {
@@ -169,7 +204,7 @@ pipeline {
         }
 
         success {
-            echo 'PHP Todo build, tests, PHPLoc metrics, SonarQube analysis, Quality Gate, artifact packaging, Artifactory upload and Ansible deployment completed successfully.'
+            echo 'PHP Todo build, tests, PHPLoc metrics, SonarQube analysis, Quality Gate, artifact packaging, Artifactory upload, Development deployment and Staging deployment completed successfully.'
         }
 
         failure {
