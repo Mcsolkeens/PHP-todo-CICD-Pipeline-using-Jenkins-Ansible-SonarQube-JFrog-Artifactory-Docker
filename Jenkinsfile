@@ -192,6 +192,57 @@ pipeline {
                 }
             }
         }
+
+        stage('Production Approval') {
+            agent {
+                label 'jenkins-controller'
+            }
+
+            steps {
+                timeout(time: 1, unit: 'HOURS') {
+                    input(
+                        message: "Approve deployment of PHP Todo build ${BUILD_NUMBER} to PRODUCTION?",
+                        ok: 'Approve Production Deployment',
+                        submitter: 'sola'
+                    )
+                }
+            }
+        }
+
+        stage('Deploy to Production') {
+            agent {
+                label 'jenkins-controller'
+            }
+
+            steps {
+                withCredentials([
+                    string(
+                        credentialsId: 'ansiblevaultpassword',
+                        variable: 'ANSIBLE_VAULT_PASSWORD'
+                    )
+                ]) {
+                    sh '''
+                        set -eu
+
+                        VAULT_PASS_FILE=$(mktemp)
+                        chmod 600 "$VAULT_PASS_FILE"
+
+                        trap 'rm -f "$VAULT_PASS_FILE"' EXIT
+
+                        printf '%s' "$ANSIBLE_VAULT_PASSWORD" > "$VAULT_PASS_FILE"
+
+                        cd /home/ubuntu/ansible-conf-mgt
+
+                        /usr/bin/ansible-playbook \
+                            -i inventory/prod.yml \
+                            playbooks/deploy-todo.yml \
+                            --private-key=/var/lib/jenkins/.ssh/ansible_jenkins \
+                            --vault-password-file="$VAULT_PASS_FILE" \
+                            -e "todo_build_number=${BUILD_NUMBER}"
+                    '''
+                }
+            }
+        }
     }
 
     post {
@@ -204,7 +255,7 @@ pipeline {
         }
 
         success {
-            echo 'PHP Todo build, tests, PHPLoc metrics, SonarQube analysis, Quality Gate, artifact packaging, Artifactory upload, Development deployment and Staging deployment completed successfully.'
+            echo 'PHP Todo build, tests, PHPLoc metrics, SonarQube analysis, Quality Gate, artifact packaging, Artifactory upload, Development, Staging and Production deployment completed successfully.'
         }
 
         failure {
